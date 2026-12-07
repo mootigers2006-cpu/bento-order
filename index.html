@@ -268,6 +268,13 @@ body.gated{padding:0}
 .toast{bottom:calc(140px + env(safe-area-inset-bottom))!important;top:auto}
 .sheet .ord{grid-template-columns:minmax(0,1fr) auto auto auto}
 @media(prefers-reduced-motion:reduce){.an-fwd,.an-back,.an-tab,.an-sheet,.scrim,.shoppill.none,.chero{animation:none}}
+
+.lockic{width:28px;height:28px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lockcard{background:light-dark(#fff8dc,#2a2614)}.lockhead{display:flex;gap:12px;align-items:flex-start}.lockhead h3{margin:0 0 2px;font-size:18px}
+.lockhead .lockic{width:40px;height:40px;padding:6px;border-radius:12px;background:#ffc93c;color:#0c0d11;border:2.5px solid #0c0d11}
+.edbar{display:flex;align-items:center;gap:10px;background:#1d4ed8;color:#fff;border:2.5px solid var(--k);border-radius:16px;padding:8px 8px 8px 12px;margin-bottom:14px;box-shadow:3px 3px 0 var(--sh)}
+.edbar span{flex:1;font-size:14px}.edbar button{min-height:40px;background:#fff;color:#0c0d11}
+.chip.ro{padding:6px 12px;font-weight:700}
 </style>
 </head>
 <body>
@@ -293,7 +300,7 @@ const dlabel=s=>{const d=parse(s);return (d.getMonth()+1)+"月"+d.getDate()+"日
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clone=o=>JSON.parse(JSON.stringify(o));
 
-const st={date:ymd(new Date()),month:ymd(new Date()).slice(0,7),toast:"",tab:"order",menus:DEFAULT,roster:ROSTER,redit:null,confirmYear:false,step:"pos",sheet:null,anim:null,days:[],orders:[],mode:"loading",stale:false,
+const st={date:ymd(new Date()),month:ymd(new Date()).slice(0,7),toast:"",tab:"order",menus:DEFAULT,roster:ROSTER,redit:null,confirmYear:false,editor:"",edErr:"",pass:"",step:"pos",sheet:null,anim:null,days:[],orders:[],mode:"loading",stale:false,
  form:{pos:null,mid:null,name:"",item:null,opt:null,qty:1,note:""},editId:null,confirmDel:null,confirmShop:null,draft:null,confirmReset:false,msg:"",err:"",copied:false};
 
 /* ---------- 保存先：db（どの端末でも同じ）／なければこの端末 ---------- */
@@ -344,7 +351,8 @@ function gasStore(pass,first){
  const apply=data=>{D={menus:data.menus||null,roster:data.roster||null,days:{}};
   for(const d of data.days||[]){const {date,...i}=d;day(date).info=i}
   for(const o of data.orders||[]){const {id,...b}=o;day(o.date).orders[id]=b}emit()};
- const fail=e=>{const m=String(e&&e.message||e);if(m.includes("PASS")){gate("合言葉が変わりました。もう一度入れてください。");return}st.err="保存できませんでした。電波の良いところでもう一度お試しください。";st.stale=true;render()};
+ const fail=e=>{const m=String(e&&e.message||e);if(m.includes("PASS")){gate("合言葉が変わりました。もう一度入れてください。");return}
+  if(m.includes("EDITOR")){lockEditor();st.err="";st.edErr="編集者パスワードが確認できなかったため、変更は保存されませんでした。";setTimeout(refresh,50);render();return}st.err="保存できませんでした。電波の良いところでもう一度お試しください。";st.stale=true;render()};
  const refresh=()=>{if(pending||document.hidden)return;gcall(pass,"loadAll").then(d=>{if(!pending){st.stale=false;apply(d)}},fail)};
  const write=(fn,args)=>{emit();pending++;gcall(pass,fn,...args).then(()=>{pending--},e=>{pending--;fail(e)})};
  apply(first);
@@ -357,8 +365,8 @@ function gasStore(pass,first){
   setDay:(date,o)=>{const d=day(date);d.info={...d.info,...o};write("setDay",[date,d.info])},
   putOrder:(date,id,o)=>{day(date).orders[id]={...o,date};write("putOrder",[date,id,o])},
   delOrder:(date,id)=>{delete day(date).orders[id];write("delOrder",[id])},
-  setMenus:m=>{D.menus=m;write("setConfig",["menus",m])},
-  setRoster:m=>{D.roster=m;write("setConfig",["roster",m])}};
+  setMenus:m=>{D.menus=m;write("setConfig",["menus",m,st.editor])},
+  setRoster:m=>{D.roster=m;write("setConfig",["roster",m,st.editor])}};
 }
 function gate(msg){st.mode="gate";st.gateMsg=msg||"";try{localStorage.removeItem("bento-pass")}catch(e){}render()}
 function gateView(){return `<header class="top band"><div class="wrap"><div class="hero">${ILL.bento}</div><div class="brand"><div class="crest"><img src="emblem.png" alt="YN エンブレム"><div><span class="eng">YOKOHAMA NATIONAL UNIV. BASEBALL</span><h1>お弁当注文</h1></div></div></div></div></header>
@@ -369,6 +377,7 @@ async function login(pass){
  st.mode="loading";st.gateMsg="";render();
  let data;try{data=await gcall(pass,"loadAll")}catch(e){return gate(String(e&&e.message||e).includes("PASS")?"合言葉がちがいます。":"つながりませんでした。もう一度お試しください。")}
  try{localStorage.setItem("bento-pass",pass)}catch(e){}
+ st.pass=pass;try{st.editor=localStorage.getItem("bento-editor")||""}catch(e){}
  S=gasStore(pass,data);st.mode="gas";subscribeAll();
 }
 let S=null,unOrders=null,timer=null;
@@ -519,10 +528,25 @@ function monthView(){
  :`<div class="card"><p class="empty">${ILL.bat}${y}年${mo}月の注文はまだありません。</p></div>`}
  </section>`;
 }
+const LOCK='<svg viewBox="0 0 24 24" class="lockic" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.6"/></svg>';
+const locked=()=>isGas()&&!st.editor;
+function lockEditor(){st.editor="";try{localStorage.removeItem("bento-editor")}catch(e){}}
+function lockCard(what){
+ if(!isGas())return"";
+ if(!locked())return `<div class="edbar">${LOCK}<span><b>編集者モード</b>　${what}を変更できます</span><button data-act="lock">ロックする</button></div>`;
+ return `<form id="edform" class="card lockcard"><div class="lockhead">${LOCK}<div><h3>${what}の変更はロック中</h3><p class="hint">変更できるのは編集者だけです。見るだけならこのままで大丈夫です。</p></div></div>
+ <label for="edpw">編集者パスワード</label><div class="mem"><input id="edpw" type="password" autocomplete="off"><button class="primary" type="submit">ロック解除</button></div>
+ ${st.edErr?`<p class="err" role="alert">${esc(st.edErr)}</p>`:""}</form>`;
+}
+function menuReadOnly(){
+ return `<div class="cols">${st.menus.shops.map(s=>`<div class="card"><h2>${esc(s.name)}<span>${s.items.length}品</span></h2>
+ <table><tbody>${s.items.map(i=>`<tr><td>${esc(i.n)}</td><td class="n">${yen(i.p)}</td></tr>`).join("")}${s.opts.filter(o=>o.d).map(o=>`<tr><td>${esc(o.n)}</td><td class="n">${sgn(o.d)}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>`;
+}
 function setView(){
+ if(locked())return `<section class="band wrap">${lockCard("メニュー")}${menuReadOnly()}</section>`;
  const D=st.draft||(st.draft=clone(st.menus));
  const row=(si,k,i,o,f)=>`<div class="mrow"><input id="m-${si}-${k}-${i}-n" data-m="${si},${k},${i},n" value="${esc(o.n)}" aria-label="名前"><input id="m-${si}-${k}-${i}-${f}" data-m="${si},${k},${i},${f}" type="number" inputmode="numeric" value="${esc(o[f])}" aria-label="金額"><span>円</span>${k==="opts"&&i===0?"<span></span>":`<button data-act="mdel" data-m="${si},${k},${i}" aria-label="削除">×</button>`}</div>`;
- return `<section class="band wrap">
+ return `<section class="band wrap">${lockCard("メニュー")}
  <div class="savebar"><button class="primary" data-act="msave">メニューを保存</button><button class="${st.confirmReset?"danger":""}" data-act="mreset">${st.confirmReset?"本当に写真のメニューに戻す":"写真のメニューに戻す"}</button><span class="note">${esc(st.msg)}</span></div>
  <div class="cols">${D.shops.map((s,si)=>`<div class="card"><h2>${esc(s.name)}</h2>
   <div class="lab" style="margin-top:0">お弁当と値段</div>${s.items.map((o,i)=>row(si,"items",i,o,"p")).join("")}
@@ -533,6 +557,8 @@ function setView(){
  </section>`;
 }
 function rosterView(){
+ if(locked()){const act=st.roster.filter(m=>m.active!==false);
+  return lockCard("名簿")+`<div class="card"><h2>名簿<span>${act.length}人</span></h2>${POS.map(p=>{const l=act.filter(m=>m.pos===p).sort((a,b)=>(b.grade||0)-(a.grade||0));return `<div class="lab">${esc(p)}（${l.length}人）</div><div class="chips">${l.map(m=>`<span class="chip ro">${esc(m.name)} <small>${esc(m.grade||"")}年</small></span>`).join("")}</div>`}).join("")}</div>`}
  const e=st.redit,act=st.roster.filter(m=>m.active!==false),off=st.roster.filter(m=>m.active===false);
  const form=e?`<div class="rform"><h3>${e.id?"メンバーを修正":"メンバーを追加"}</h3>
   <label for="rname" style="margin-top:0">名前</label><input id="rname" value="${esc(e.name)}" placeholder="例：山田太郎">
@@ -540,7 +566,7 @@ function rosterView(){
   <div class="lab">学年</div><div class="seg">${[1,2,3,4].map(g=>`<button class="${e.grade===g?"on":""}" data-act="rgrade" data-n="${g}">${g}年</button>`).join("")}</div>
   <div class="submit"><button data-act="rcancel">やめる</button>${e.id?`<button data-act="ractive">${e.active===false?"名簿に戻す":"卒業・退部にする"}</button>`:""}<button class="primary" data-act="rsave">保存</button></div>
   ${st.err&&st.tab==="roster"?`<p class="err">${esc(st.err)}</p>`:""}</div>`:"";
- return `<div class="card" id="roster"><h2>名簿<span>${act.length}人</span></h2>
+ return lockCard("名簿")+`<div class="card" id="roster"><h2>名簿<span>${act.length}人</span></h2>
   <p class="hint">注文画面では、ポジションを選ぶとここに登録した名前が出ます。名前をタップすると修正できます。</p>
   <div class="savebar" style="margin:12px 0"><button class="primary" data-act="radd">＋ 新しいメンバーを追加</button>
   <button class="${st.confirmYear?"danger":""}" data-act="ryear">${st.confirmYear?"本当に新年度にする":"新年度にする（全員の学年＋1）"}</button></div>
@@ -579,7 +605,7 @@ function save(){
  if(!old)celebrate();
  resetForm();st.form.pos=null;st.step="pos";st.anim="fwd";render();window.scrollTo(0,0);
 }
-document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="f")save();if(e.target.id==="gate"){const v=$("#pw").value.trim();if(v)login(v)}});
+document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="f")save();if(e.target.id==="edform"){unlock();return}if(e.target.id==="gate"){const v=$("#pw").value.trim();if(v)login(v)}});
 document.addEventListener("input",e=>{
  const t=e.target;
  if(t.id==="name"){st.form.name=t.value;if(st.err){st.err=""}}
@@ -597,6 +623,7 @@ document.addEventListener("click",e=>{
  const a=b.dataset.act,id=b.dataset.id,n=b.dataset.n;
  try{navigator.vibrate&&navigator.vibrate(8)}catch(x){}
  const ORDER=["pos","name","item","fin"];const go=(stp,dir)=>{st.step=stp;st.anim=dir;window.scrollTo(0,0)};
+ if(a==="lock"){lockEditor();st.redit=null;st.draft=null;return render()}
  if(a==="sheet"){st.sheet=id;st.anim="sheet";return render()}
  if(a==="close"){st.sheet=null;st.confirmShop=null;return render()}
  if(a==="goto"){go(id,ORDER.indexOf(id)<ORDER.indexOf(st.step)?"back":"fwd");return render()}
@@ -657,6 +684,13 @@ function celebrate(){
   w.animate([{transform:"scale(.3) rotate(-8deg)",opacity:0},{transform:"scale(1.15) rotate(-4deg)",opacity:1,offset:.25},{transform:"scale(1) rotate(-4deg)",opacity:1,offset:.75},{transform:"scale(1) rotate(-4deg) translateY(-14px)",opacity:0}],{duration:1100,delay:hr?300:480,easing:"ease-out",fill:"forwards"});
  }catch(e){}
  setTimeout(()=>fx.remove(),1700);
+}
+async function unlock(){
+ const v=($("#edpw")||{}).value||"";if(!v.trim()){st.edErr="パスワードを入れてください";return render()}
+ st.edErr="確認中…";render();
+ try{await gcall(st.pass,"checkEditor",v.trim());st.editor=v.trim();st.edErr="";try{localStorage.setItem("bento-editor",st.editor)}catch(e){}st.draft=null}
+ catch(e){const m=String(e&&e.message||e);st.edErr=m.includes("EDITOR")?"パスワードがちがいます。":m.includes("bad fn")?"サーバーの更新（Code.gsの貼り替え）がまだのようです。":"つながりませんでした。もう一度お試しください。"}
+ render();
 }
 function selectTxt(){const r=document.createRange();r.selectNodeContents($("#txt"));const s=getSelection();s.removeAllRanges();s.addRange(r)}
 
