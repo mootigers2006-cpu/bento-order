@@ -208,6 +208,13 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit
 .sync{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.7);white-space:nowrap}.sync::before{content:"●";margin-right:3px;color:#5ee38a}.sync.wait::before{color:#ffc93c}.sync.local::before{color:#9aa3b5}
 @media(max-width:380px){.sync{display:none}.voicebtn{margin-left:auto}}
 .voicebtn{flex:none;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.5);color:#fff;box-shadow:none}
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.vtoggle{min-width:78px;min-height:40px;border-radius:999px;font-weight:800}.vtoggle.on{background:#ffc93c;color:#0c0d11}
+.vgrid{display:flex;flex-wrap:wrap;gap:8px}
+.vchip{min-height:42px;padding:6px 14px;border-radius:999px;font-size:14px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}.vchip small{font-size:10px;opacity:.75}
+.vchip.on{background:#1d4ed8;color:#fff}.vchip:disabled{opacity:.4}
+.vfile{position:relative;overflow:hidden;border:2.5px solid var(--k);background:#fff;color:#0c0d11;font-weight:700;cursor:pointer}.vfile input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.vtry{width:100%;margin-top:16px}
 .voicebtn.on{background:#ffc93c;border-color:#0c0d11;color:#0c0d11}
 .voicebtn svg{width:22px;height:22px;fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}.voicebtn svg .w{fill:none;stroke-width:2.2;stroke-linecap:round}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--paper);border-top:3px solid var(--k);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
@@ -426,7 +433,7 @@ function appBar(){
  <button class="pill datepill" data-act="sheet" data-id="day" aria-label="日付とお店を変える"><b>${d.getMonth()+1}/${d.getDate()}</b><small>(${"日月火水木金土"[d.getDay()]})</small></button>
  <button class="pill shoppill ${sh?"":"none"}" data-act="sheet" data-id="day">${esc(sh?sh.name:"お店を選ぶ")}<i>▾</i></button>
  <span class="sync ${sc}" role="status">${esc(stx)}</span>
- <button class="voicebtn ${voiceOn()?"on":""}" data-act="voice" aria-pressed="${voiceOn()}" aria-label="「毎度あり」の声 ${voiceOn()?"オン":"オフ"}">${voiceOn()?SPK_ON:SPK_OFF}</button></header>`;
+ <button class="voicebtn ${voiceOn()?"on":""}" data-act="voice" aria-label="「毎度あり」の声の設定（今は${voiceOn()?"オン":"オフ"}）">${voiceOn()?SPK_ON:SPK_OFF}</button></header>`;
 }
 function bottomBars(){
  const t=[["order","注文"],["sum","集計"],["month","月の集計"],["roster","名簿"],["set","メニュー"]];
@@ -444,6 +451,7 @@ function sheetView(){
   <div class="lab">この日のお店</div>
   <div class="shopgrid">${st.menus.shops.map(s=>`<button class="shopcard ${s.id} ${sh&&sh.id===s.id?"on":""}" data-act="shop" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><small>${s.items.length}品${sh&&sh.id===s.id?"・選択中":""}</small></button>`).join("")}</div>
   ${st.confirmShop?`<div class="warn">もう${st.orders.length}件の注文があります。お店を「${esc(shop(st.confirmShop).name)}」に変えますか？<button class="primary" data-act="shopyes">変える</button><button data-act="shopno">やめる</button></div>`:""}`;
+ }else if(st.sheet==="voice"){title="毎度ありの声";body=voiceSheet();
  }else{
   const {count,total}=totals(st.orders);title=`${dlabel(st.date)}の注文`;
   body=`<p class="ssub">${st.orders.length}人・${count}個・${yen(total)}</p>`+(st.orders.length?st.orders.map(o=>`<div class="ord"><div class="who">${esc(dispName(o))}</div>
@@ -628,6 +636,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
  const t=e.target;
  if(t.id==="date"&&t.value)setDate(t.value);
+ if(t.id==="vfile"&&t.files&&t.files[0])saveRec(t.files[0]);
  if(t.dataset.act==="paid"){for(const o of st.orders.filter(o=>pkey(o)===t.dataset.n)){const {id,...b}=o;S.putOrder(st.date,id,{...b,paid:t.checked})}}
 });
 document.addEventListener("click",e=>{
@@ -635,7 +644,14 @@ document.addEventListener("click",e=>{
  const a=b.dataset.act,id=b.dataset.id,n=b.dataset.n;
  try{navigator.vibrate&&navigator.vibrate(8)}catch(x){}
  const ORDER=["pos","name","item","fin"];const go=(stp,dir)=>{st.step=stp;st.anim=dir;window.scrollTo(0,0)};
- if(a==="voice"){const on=!voiceOn();try{localStorage.setItem("bento-voice",on?"on":"off")}catch(e){}st.toast=on?"「毎度あり」の声をオンにしました":"声をオフにしました";clearTimeout(window.__tt);window.__tt=setTimeout(()=>{st.toast="";render()},1600);if(on)maido();return render()}
+ if(a==="voice"){st.sheet="voice";st.vmsg="";pickVoice();st.anim="sheet";return render()}
+ if(a==="vonoff"){vset({on:!voiceOn()});if(voiceOn())maido();return render()}
+ if(a==="vvoice"){vset({voice:id});maido(true);return render()}
+ if(a==="vpre"){vset({pre:id});maido(true);return render()}
+ if(a==="vphr"){vset({phr:VPHR[Number(id)]||VPHR[0]});maido(true);return render()}
+ if(a==="vtry"){maido(true);return}
+ if(a==="vrec"){recStart();return}
+ if(a==="vrecdel"){try{localStorage.removeItem("bento-vrec")}catch(e){}if(vget().voice==="rec")vset({voice:""});st.vmsg="録音を消しました。";return render()}
  if(a==="lock"){lockEditor();st.redit=null;st.draft=null;if(S&&S.reload)S.reload();return render()}
  if(a==="sheet"){st.sheet=id;st.anim="sheet";return render()}
  if(a==="close"){st.sheet=null;st.confirmShop=null;return render()}
@@ -682,13 +698,53 @@ document.addEventListener("click",e=>{
 const BALL=`<svg class="ball" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fbfbf7" stroke="#d9d6cc" stroke-width="2"/><path d="M22 14c12 14 12 58 0 72M78 14c-12 14-12 58 0 72" fill="none" stroke="#d3262e" stroke-width="2.5"/><path d="M20 24l7-2M23 34l7-1M24 44h7M24 56h7M23 66l7 1M20 76l7 2M80 24l-7-2M77 34l-7-1M76 44h-7M76 56h-7M77 66l-7 1M80 76l-7 2" stroke="#d3262e" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 const SPK_ON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const SPK_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="w" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
-function voiceOn(){try{return localStorage.getItem("bento-voice")!=="off"}catch(e){return true}}
-let jaVoice=null;
-function pickVoice(){try{const v=speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang));jaVoice=v.find(v=>/kyoko|otoya|google|nanami|keita|haruka/i.test(v.name))||v[0]||null}catch(e){}}
+const VPRE=[["genki","元気",1.6,1.3],["taisho","店主",0.7,1.15],["futsu","ふつう",1,1],["kawaii","かわいい",2,1.2],["hayakuchi","早口",1.4,1.7]];
+const VPHR=["まいどあり！","まいど！ありがとうございます！","ナイスオーダー！","まいどありっ！また来てね！"];
+function vget(){let v={};try{v=JSON.parse(localStorage.getItem("bento-vset")||"{}")||{}}catch(e){}
+ let off=false;try{off=localStorage.getItem("bento-voice")==="off"}catch(e){}
+ return{on:!off,voice:v.voice||"",pre:v.pre||"genki",phr:v.phr||VPHR[0]}}
+function vset(o){const v={...vget(),...o};try{localStorage.setItem("bento-vset",JSON.stringify({voice:v.voice,pre:v.pre,phr:v.phr}));localStorage.setItem("bento-voice",v.on?"on":"off")}catch(e){}}
+function voiceOn(){return vget().on}
+function vrec(){try{return localStorage.getItem("bento-vrec")||""}catch(e){return""}}
+let jaVoices=[];
+function pickVoice(){try{jaVoices=speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang));if(st.sheet==="voice")render()}catch(e){}}
 try{if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}}catch(e){}
-function maido(){
- if(!voiceOn()||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
- try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("まいどあり！");u.lang="ja-JP";if(jaVoice)u.voice=jaVoice;u.rate=1.25;u.pitch=1.5;u.volume=1;speechSynthesis.speak(u)}catch(e){}
+function maido(force){
+ const v=vget();if(!v.on&&!force)return;
+ if(v.voice==="rec"&&vrec()){try{const a=new Audio(vrec());a.play().catch(()=>{})}catch(e){}return}
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
+ try{speechSynthesis.cancel();const p=VPRE.find(x=>x[0]===v.pre)||VPRE[0];const u=new SpeechSynthesisUtterance(v.phr);u.lang="ja-JP";
+  const vo=jaVoices.find(x=>x.voiceURI===v.voice)||jaVoices.find(x=>/kyoko|otoya|google|nanami|keita|haruka/i.test(x.name))||jaVoices[0];if(vo)u.voice=vo;
+  u.rate=p[3];u.pitch=p[2];u.volume=1;speechSynthesis.speak(u)}catch(e){}
+}
+let recM=null;
+async function recStart(){
+ if(recM){try{recM.stop()}catch(e){}return}
+ if(!navigator.mediaDevices||!window.MediaRecorder){st.vmsg="このスマホではアプリ内の録音が使えません。「ファイルから選ぶ」を使ってください。";return render()}
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const ch=[];recM=new MediaRecorder(stream);
+  recM.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
+  recM.onstop=()=>{stream.getTracks().forEach(t=>t.stop());recM=null;clearTimeout(window.__rt);saveRec(new Blob(ch,{type:ch[0]&&ch[0].type||"audio/mp4"}))};
+  recM.start();st.vmsg="録音中…（最大4秒・もう一度押すと止まります）";render();window.__rt=setTimeout(()=>{try{recM&&recM.stop()}catch(e){}},4000)}
+ catch(e){recM=null;st.vmsg="マイクが使えませんでした。設定でマイクを許可するか、「ファイルから選ぶ」を使ってください。";render()}
+}
+function saveRec(blob){
+ if(!blob||!blob.size){st.vmsg="録音できませんでした。";return render()}
+ if(blob.size>1.5e6){st.vmsg="ファイルが大きすぎます（5秒くらいまでの短い音声にしてください）。";return render()}
+ const r=new FileReader();r.onload=()=>{try{localStorage.setItem("bento-vrec",r.result);vset({voice:"rec"});st.vmsg="録音した声にしました。";maido(true)}catch(e){st.vmsg="保存できませんでした（ファイルが大きすぎるかもしれません）。"}render()};r.readAsDataURL(blob)
+}
+function voiceSheet(){
+ const v=vget(),rec=vrec(),auto=!v.voice||(v.voice!=="rec"&&!jaVoices.some(x=>x.voiceURI===v.voice));
+ const vb=(id,label,on,sub)=>`<button class="vchip ${on?"on":""}" data-act="vvoice" data-id="${esc(id)}">${esc(label)}${sub?`<small>${esc(sub)}</small>`:""}</button>`;
+ return `<div class="vrow"><b>追加したときに声を出す</b><button class="vtoggle ${v.on?"on":""}" data-act="vonoff" aria-pressed="${v.on}">${v.on?"オン":"オフ"}</button></div>
+ <div class="lab">声の種類</div><div class="vgrid">${vb("","おまかせ",auto&&v.voice!=="rec")}${jaVoices.map(x=>vb(x.voiceURI,x.name.replace(/\s*\(.*\)$/,"").replace(/^Microsoft\s+/,"").replace(/\s+Online.*$/,""),v.voice===x.voiceURI)).join("")}${rec?vb("rec","録音した声",v.voice==="rec","マイ音声"):""}</div>
+ ${jaVoices.length?"":`<p class="hint">このスマホの日本語の声が見つかりませんでした。「おまかせ」で鳴らします。</p>`}
+ <div class="lab">声の感じ</div><div class="vgrid">${VPRE.map(p=>`<button class="vchip ${v.pre===p[0]?"on":""}" data-act="vpre" data-id="${p[0]}" ${v.voice==="rec"?"disabled":""}>${p[1]}</button>`).join("")}</div>
+ <div class="lab">セリフ</div><div class="vgrid">${VPHR.map((t,i)=>`<button class="vchip ${v.phr===t?"on":""}" data-act="vphr" data-id="${i}" ${v.voice==="rec"?"disabled":""}>${esc(t)}</button>`).join("")}</div>
+ <button class="primary vtry" data-act="vtry">▶ 試しに聞く</button>
+ <div class="lab">自分の声を使う</div>
+ <div class="vgrid"><button class="vchip" data-act="vrec">${recM?"■ 止める":"● 録音する"}</button><label class="vchip vfile">ファイルから選ぶ<input type="file" id="vfile" accept="audio/*"></label>${rec?`<button class="vchip" data-act="vrecdel">録音を消す</button>`:""}</div>
+ ${st.vmsg?`<p class="hint" role="status">${esc(st.vmsg)}</p>`:`<p class="hint">録音した声はこのスマホだけに保存されます。5秒くらいまでの短い声にしてください。</p>`}
+ <p class="hint">iPhoneはマナーモードだと鳴らないことがあります。</p>`;
 }
 function celebrate(){
  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
