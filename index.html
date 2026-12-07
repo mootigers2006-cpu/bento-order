@@ -576,7 +576,7 @@ function save(){
  st.toast=`${name}さん：${it.n}${op.d?"（"+op.n+"）":""}${f.qty>1?" ×"+f.qty:""} ${old?"を修正":"を追加"}しました`;
  clearTimeout(window.__tt);window.__tt=setTimeout(()=>{st.toast="";render()},2600);
  if(!old)celebrate();
- resetForm();st.step=f.pos?"name":"pos";st.anim="fwd";render();window.scrollTo(0,0);
+ resetForm();st.form.pos=null;st.step="pos";st.anim="fwd";render();window.scrollTo(0,0);
 }
 document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="f")save();if(e.target.id==="gate"){const v=$("#pw").value.trim();if(v)login(v)}});
 document.addEventListener("input",e=>{
