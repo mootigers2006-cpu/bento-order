@@ -363,7 +363,7 @@ function gasStore(pass,first){
  return{
   watchMenus:cb=>sub(()=>cb(D.menus)),
   watchRoster:cb=>sub(()=>cb(D.roster)),
-  watchDays:cb=>sub(()=>cb(Object.entries(D.days).map(([id,d])=>({id,...d.info})),false)),
+  watchDays:cb=>sub(()=>cb(Object.entries(D.days).map(([id,d])=>st.editor?{id,...d.info,...totals(Object.values(d.orders||{}))}:{id,...d.info}),false)),
   watchOrders:(date,cb)=>sub(()=>cb(Object.entries((D.days[date]||{}).orders||{}).map(([id,o])=>({id,...o})))),
   setDay:(date,o)=>{const d=day(date);d.info={...d.info,...o};write("setDay",[date,d.info])},
   reload:()=>refresh(true),
@@ -518,7 +518,7 @@ function monthView(){
  const mk=st.month,[y,mo]=mk.split("-").map(Number);
  const ds=st.days.filter(d=>d.id.startsWith(mk)&&(Number(d.count)||0)>0).sort((a,b)=>a.id<b.id?-1:1);
  const ppl=new Map();let c=0,t=0;
- for(const d of ds){c+=Number(d.count)||0;t+=Number(d.total)||0;for(const p of (Array.isArray(d.people)?d.people:[])){const k=p.id?"id:"+p.id:"n:"+p.name;const m=p.id&&mem(p.id);const q=ppl.get(k)||{name:m?m.name:p.name,pos:m?m.pos:"",days:0,count:0,sum:0};q.days++;q.count+=Number(p.count)||0;q.sum+=Number(p.sum)||0;ppl.set(k,q)}}
+ for(const d of ds){c+=Number(d.count)||0;t+=Number(d.total)||0;for(const p of (Array.isArray(d.people)?d.people:[])){const k=p.id?"id:"+p.id:"n:"+p.name;const m=p.id&&mem(p.id);const q=ppl.get(k)||{name:m?m.name:p.name,pos:m?m.pos:"",days:0,count:0,sum:0,dates:[]};q.days++;q.dates.push(Number(d.id.slice(5,7))+"/"+Number(d.id.slice(8,10)));q.count+=Number(p.count)||0;q.sum+=Number(p.sum)||0;ppl.set(k,q)}}
  const list=[...ppl.values()].sort((a,b)=>b.sum-a.sum||a.name.localeCompare(b.name,"ja"));
  const max=Math.max(1,...list.map(p=>p.sum));
  const txt=`${y}年${mo}月 お弁当代\n`+list.map(p=>`${p.name} ${yen(p.sum)}（${p.count}個）`).join("\n")+`\n合計 ${yen(t)}（${ds.length}日・${c}個）`;
@@ -527,7 +527,7 @@ function monthView(){
  <div class="kpis"><div><small>合計金額</small><strong>${yen(t)}</strong></div><div><small>注文した日</small><strong>${ds.length}日</strong></div><div><small>お弁当</small><strong>${c}個</strong></div></div>
  ${ds.length?`<div class="grid">
  <div class="card"><h2>選手ごとの金額<span>${list.length}人・多い順</span></h2>
-  ${list.map(p=>`<div class="pbar"><span class="pn">${esc(p.name)}</span><span class="pv">${yen(p.sum)}</span><span class="track"><i style="width:${(p.sum/max*100).toFixed(1)}%"></i></span><span class="ps">${p.pos?esc(p.pos)+"・":""}${p.days}日・${p.count}個</span></div>`).join("")}
+  ${list.map(p=>`<div class="pbar"><span class="pn">${esc(p.name)}</span><span class="pv">${yen(p.sum)}</span><span class="track"><i style="width:${(p.sum/max*100).toFixed(1)}%"></i></span><span class="ps">${p.pos?esc(p.pos)+"・":""}${p.days}日・${p.count}個（${esc(p.dates.join("、"))}）</span></div>`).join("")}
   <pre id="txt">${esc(txt)}</pre>
   <button class="primary" data-act="copy">${st.copied?"コピーしました":"一覧をコピー（LINE用）"}</button></div>
  <div class="card"><h2>日ごとの記録<span>タップで中身を表示</span></h2>
