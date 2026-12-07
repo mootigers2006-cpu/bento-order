@@ -273,6 +273,8 @@ body.gated{padding:0}
 .lockcard{background:light-dark(#fff8dc,#2a2614)}.lockhead{display:flex;gap:12px;align-items:flex-start}.lockhead h3{margin:0 0 2px;font-size:18px}
 .lockhead .lockic{width:40px;height:40px;padding:6px;border-radius:12px;background:#ffc93c;color:#0c0d11;border:2.5px solid #0c0d11}
 .edbar{display:flex;align-items:center;gap:10px;background:#1d4ed8;color:#fff;border:2.5px solid var(--k);border-radius:16px;padding:8px 8px 8px 12px;margin-bottom:14px;box-shadow:3px 3px 0 var(--sh)}
+.tabbar .tlock{position:absolute;top:-6px;right:-4px;width:20px;height:20px;border-radius:10px;background:#ffc93c;color:#0c0d11;border:2px solid var(--paper);display:grid;place-items:center}.tabbar .tlock .lockic{width:12px;height:12px;stroke-width:2.6}
+.edtop{padding-top:14px}.edtop .edbar{margin-bottom:0}
 .edbar span{flex:1;font-size:14px}.edbar button{min-height:40px;background:#fff;color:#0c0d11}
 .chip.ro{padding:6px 12px;font-weight:700}
 </style>
@@ -350,10 +352,11 @@ function gasStore(pass,first){
  const day=d=>D.days[d]||(D.days[d]={info:{},orders:{}});
  const apply=data=>{D={menus:data.menus||null,roster:data.roster||null,days:{}};
   for(const d of data.days||[]){const {date,...i}=d;day(date).info=i}
-  for(const o of data.orders||[]){const {id,...b}=o;day(o.date).orders[id]=b}emit()};
+  for(const o of data.orders||[]){const {id,...b}=o;day(o.date).orders[id]=b}
+  if(st.editor&&data.editor===false){lockEditor();st.edErr="編集者パスワードが変わったため、ロックしました。"}emit()};
  const fail=e=>{const m=String(e&&e.message||e);if(m.includes("PASS")){gate("合言葉が変わりました。もう一度入れてください。");return}
   if(m.includes("EDITOR")){lockEditor();st.err="";st.edErr="編集者パスワードが確認できなかったため、変更は保存されませんでした。";setTimeout(refresh,50);render();return}st.err="保存できませんでした。電波の良いところでもう一度お試しください。";st.stale=true;render()};
- const refresh=()=>{if(pending||document.hidden)return;gcall(pass,"loadAll").then(d=>{if(!pending){st.stale=false;apply(d)}},fail)};
+ const refresh=force=>{if(pending||(document.hidden&&force!==true))return;gcall(pass,"loadAll",st.editor||"").then(d=>{if(!pending){st.stale=false;apply(d)}},fail)};
  const write=(fn,args)=>{emit();pending++;gcall(pass,fn,...args).then(()=>{pending--},e=>{pending--;fail(e)})};
  apply(first);
  setInterval(refresh,20000);document.addEventListener("visibilitychange",refresh);
@@ -363,7 +366,8 @@ function gasStore(pass,first){
   watchDays:cb=>sub(()=>cb(Object.entries(D.days).map(([id,d])=>({id,...d.info})),false)),
   watchOrders:(date,cb)=>sub(()=>cb(Object.entries((D.days[date]||{}).orders||{}).map(([id,o])=>({id,...o})))),
   setDay:(date,o)=>{const d=day(date);d.info={...d.info,...o};write("setDay",[date,d.info])},
-  putOrder:(date,id,o)=>{day(date).orders[id]={...o,date};write("putOrder",[date,id,o])},
+  reload:()=>refresh(true),
+  putOrder:(date,id,o)=>{day(date).orders[id]={...o,date};write("putOrder",[date,id,o,st.editor||""])},
   delOrder:(date,id)=>{delete day(date).orders[id];write("delOrder",[id])},
   setMenus:m=>{D.menus=m;write("setConfig",["menus",m,st.editor])},
   setRoster:m=>{D.roster=m;write("setConfig",["roster",m,st.editor])}};
@@ -375,9 +379,10 @@ function gateView(){return `<header class="top band"><div class="wrap"><div clas
  <div class="submit"><button class="primary" type="submit" style="width:100%">入る</button></div>${st.gateMsg?`<p class="err" role="alert">${esc(st.gateMsg)}</p>`:""}</form></section>`}
 async function login(pass){
  st.mode="loading";st.gateMsg="";render();
- let data;try{data=await gcall(pass,"loadAll")}catch(e){return gate(String(e&&e.message||e).includes("PASS")?"合言葉がちがいます。":"つながりませんでした。もう一度お試しください。")}
+ let ed="";try{ed=localStorage.getItem("bento-editor")||""}catch(e){}
+ let data;try{data=await gcall(pass,"loadAll",ed)}catch(e){return gate(String(e&&e.message||e).includes("PASS")?"合言葉がちがいます。":"つながりませんでした。もう一度お試しください。")}
  try{localStorage.setItem("bento-pass",pass)}catch(e){}
- st.pass=pass;try{st.editor=localStorage.getItem("bento-editor")||""}catch(e){}
+ st.pass=pass;st.editor=ed;
  S=gasStore(pass,data);st.mode="gas";subscribeAll();
 }
 let S=null,unOrders=null,timer=null;
@@ -423,7 +428,7 @@ function bottomBars(){
  const t=[["order","注文"],["sum","集計"],["month","月の集計"],["roster","名簿"],["set","メニュー"]];
  const {count,total}=totals(st.orders);
  const strip=st.tab==="order"&&curShop()&&st.step!=="fin"?`<button class="todaybar" data-act="sheet" data-id="list"><span>${esc(dlabel(st.date))}の注文</span><b>${st.orders.length}人・${count}個・${yen(total)}</b><i>▲</i></button>`:"";
- return strip+`<div class="tabbar" role="tablist">${t.map(([k,l])=>`<button role="tab" aria-selected="${st.tab===k}" class="${st.tab===k?"on":""}" data-act="tab" data-id="${k}"><span class="ic">${IC[k]}${k==="order"&&st.orders.length?`<em>${st.orders.length}</em>`:""}</span>${l}</button>`).join("")}</div>`;
+ return strip+`<div class="tabbar" role="tablist">${t.map(([k,l])=>`<button role="tab" aria-selected="${st.tab===k}" class="${st.tab===k?"on":""}" data-act="tab" data-id="${k}"><span class="ic">${IC[k]}${k==="order"&&st.orders.length?`<em>${st.orders.length}</em>`:""}${(k==="sum"||k==="month")&&locked()?`<i class="tlock">${LOCK}</i>`:""}</span>${l}</button>`).join("")}</div>`;
 }
 function sheetView(){
  if(!st.sheet)return"";
@@ -486,6 +491,7 @@ function groups(){
  return [...m.values()].sort((a,b)=>idx(a.item)-idx(b.item)).map(g=>{const ks=Object.keys(g.opts);g.detail=ks.length===1&&ks[0]==="普通"?"":ks.map(k=>k+" "+g.opts[k]).join("・");return g});
 }
 function sumView(){
+ if(locked())return `<section class="band wrap">${lockCard("集計",true)}</section>`;
  const sh=curShop();
  if(!st.orders.length)return `<section class="band wrap"><div class="card"><p class="empty">${ILL.bat}${esc(dlabel(st.date))}の注文はまだありません。</p></div></section>`;
  const {count,total}=totals(st.orders),unpaid=st.orders.filter(o=>!o.paid).reduce((a,o)=>a+amt(o),0);
@@ -508,6 +514,7 @@ function sumView(){
   </tbody></table></div></div></section>`;
 }
 function monthView(){
+ if(locked())return `<section class="band wrap">${lockCard("月の集計",true)}</section>`;
  const mk=st.month,[y,mo]=mk.split("-").map(Number);
  const ds=st.days.filter(d=>d.id.startsWith(mk)&&(Number(d.count)||0)>0).sort((a,b)=>a.id<b.id?-1:1);
  const ppl=new Map();let c=0,t=0;
@@ -531,10 +538,10 @@ function monthView(){
 const LOCK='<svg viewBox="0 0 24 24" class="lockic" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.6"/></svg>';
 const locked=()=>isGas()&&!st.editor;
 function lockEditor(){st.editor="";try{localStorage.removeItem("bento-editor")}catch(e){}}
-function lockCard(what){
+function lockCard(what,view){
  if(!isGas())return"";
- if(!locked())return `<div class="edbar">${LOCK}<span><b>編集者モード</b>　${what}を変更できます</span><button data-act="lock">ロックする</button></div>`;
- return `<form id="edform" class="card lockcard"><div class="lockhead">${LOCK}<div><h3>${what}の変更はロック中</h3><p class="hint">変更できるのは編集者だけです。見るだけならこのままで大丈夫です。</p></div></div>
+ if(!locked())return `<div class="edbar">${LOCK}<span><b>編集者モード</b>　${view?"ロック解除中":what+"を変更できます"}</span><button data-act="lock">ロックする</button></div>`;
+ return `<form id="edform" class="card lockcard"><div class="lockhead">${LOCK}<div><h3>${view?`${what}は編集者だけ`:`${what}の変更はロック中`}</h3><p class="hint">${view?"集計と集金のチェックは、編集者パスワードを知っている人だけが使えます。注文の入力はロックなしでできます。":"変更できるのは編集者だけです。見るだけならこのままで大丈夫です。"}</p></div></div>
  <label for="edpw">編集者パスワード</label><div class="mem"><input id="edpw" type="password" autocomplete="off"><button class="primary" type="submit">ロック解除</button></div>
  ${st.edErr?`<p class="err" role="alert">${esc(st.edErr)}</p>`:""}</form>`;
 }
@@ -580,7 +587,8 @@ function render(){
  document.body.classList.toggle("gated",st.mode==="gate");
  if(st.mode==="gate"){$("#app").innerHTML=gateView();return}
  const a=document.activeElement,fid=a&&a.tagName==="INPUT"&&a.type!=="checkbox"?a.id:null;let ss,se;try{ss=a.selectionStart;se=a.selectionEnd}catch(e){}
- const body=({order:orderView,sum:sumView,month:monthView,roster:()=>`<section class="band wrap">${rosterView()}</section>`,set:setView}[st.tab])();
+ const edtop=(st.tab==="sum"||st.tab==="month")&&isGas()&&!locked()?`<section class="wrap edtop">${lockCard(st.tab==="sum"?"集計":"月の集計",true)}</section>`:"";
+ const body=edtop+({order:orderView,sum:sumView,month:monthView,roster:()=>`<section class="band wrap">${rosterView()}</section>`,set:setView}[st.tab])();
  const foot=st.tab==="order"?"":`<footer class="foot"><img src="ynu.png" alt="YNU">YOKOHAMA NATIONAL UNIV.</footer>`;
  $("#app").innerHTML=appBar()+`<main class="view" id="view">${body}${foot}</main>`+bottomBars()+sheetView()+(st.toast?`<div class="toast" role="status">✓ ${esc(st.toast)}</div>`:"");
  const an=st.anim;st.anim=null;
@@ -623,7 +631,7 @@ document.addEventListener("click",e=>{
  const a=b.dataset.act,id=b.dataset.id,n=b.dataset.n;
  try{navigator.vibrate&&navigator.vibrate(8)}catch(x){}
  const ORDER=["pos","name","item","fin"];const go=(stp,dir)=>{st.step=stp;st.anim=dir;window.scrollTo(0,0)};
- if(a==="lock"){lockEditor();st.redit=null;st.draft=null;return render()}
+ if(a==="lock"){lockEditor();st.redit=null;st.draft=null;if(S&&S.reload)S.reload();return render()}
  if(a==="sheet"){st.sheet=id;st.anim="sheet";return render()}
  if(a==="close"){st.sheet=null;st.confirmShop=null;return render()}
  if(a==="goto"){go(id,ORDER.indexOf(id)<ORDER.indexOf(st.step)?"back":"fwd");return render()}
@@ -688,7 +696,7 @@ function celebrate(){
 async function unlock(){
  const v=($("#edpw")||{}).value||"";if(!v.trim()){st.edErr="パスワードを入れてください";return render()}
  st.edErr="確認中…";render();
- try{await gcall(st.pass,"checkEditor",v.trim());st.editor=v.trim();st.edErr="";try{localStorage.setItem("bento-editor",st.editor)}catch(e){}st.draft=null}
+ try{await gcall(st.pass,"checkEditor",v.trim());st.editor=v.trim();st.edErr="";try{localStorage.setItem("bento-editor",st.editor)}catch(e){}st.draft=null;if(S&&S.reload)S.reload()}
  catch(e){const m=String(e&&e.message||e);st.edErr=m.includes("EDITOR")?"パスワードがちがいます。":m.includes("bad fn")?"サーバーの更新（Code.gsの貼り替え）がまだのようです。":"つながりませんでした。もう一度お試しください。"}
  render();
 }
