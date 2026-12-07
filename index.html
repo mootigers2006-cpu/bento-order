@@ -686,8 +686,16 @@ function voiceOn(){try{return localStorage.getItem("bento-voice")!=="off"}catch(
 let jaVoice=null;
 function pickVoice(){try{const v=speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang));jaVoice=v.find(v=>/kyoko|otoya|google|nanami|keita|haruka/i.test(v.name))||v[0]||null}catch(e){}}
 try{if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}}catch(e){}
+/* もとさんの録音（maido.mp3）があればそれを鳴らし、なければ読み上げ */
+let recAu=null;
+try{if(/^https?:/.test(location.protocol))fetch("maido.mp3",{method:"HEAD",cache:"no-cache"}).then(r=>{if(r.ok){recAu=new Audio("maido.mp3");recAu.preload="auto"}}).catch(()=>{})}catch(e){}
 function maido(){
- if(!voiceOn()||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
+ if(!voiceOn())return;
+ if(recAu){try{recAu.currentTime=0;const p=recAu.play();if(p&&p.catch)p.catch(()=>{recAu=null;maidoTts()})}catch(e){maidoTts()}return}
+ maidoTts();
+}
+function maidoTts(){
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("まいどあり！");u.lang="ja-JP";if(jaVoice)u.voice=jaVoice;u.rate=1.25;u.pitch=1.5;u.volume=1;speechSynthesis.speak(u)}catch(e){}
 }
 function celebrate(){
