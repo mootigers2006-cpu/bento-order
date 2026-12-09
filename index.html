@@ -175,6 +175,8 @@ h2::before{content:"";flex:none;width:22px;height:22px;margin-right:8px;align-se
 .items button.on,.seg button.on,.names button.on{background:#1d4ed8;color:#fff;border-color:var(--k);box-shadow:3px 3px 0 var(--gold)}
 .pos button.on{background:var(--gold);color:#0c0d11;border-color:var(--k)}.pos button.on small{color:#0c0d11}
 .items button b{background:light-dark(#eef2ff,#232a44);border-radius:8px;padding:0 6px;margin-top:3px}
+.items .odef{font-size:11px;font-weight:700;color:var(--mut);margin-top:1px}
+.lab small{font-weight:400;margin-left:6px;font-size:11px;color:var(--mut)}
 .items button.on b{background:rgba(255,255,255,.2)}
 nav{background:light-dark(#fff,#171c2c);border-bottom:3px solid var(--k);gap:6px;padding-block:8px}
 nav button{border:2.5px solid transparent;border-radius:999px;min-height:42px;padding:4px 16px}
@@ -287,7 +289,7 @@ const DEFAULT={shops:[
  {id:"cook",name:"コック亭",items:[["メンコロ",330],["和風幕の内",520],["特製のり",420],["のり",380],["チーズハンバーグ",450],["ハンバーグ",420],["かつカレー",520],["牛焼",480],["豚キムチ",480],["あんかけ唐揚げ",480],["からマヨ丼",480],["唐揚げ",450],["生姜焼き",450],["生姜焼きカレー",520],["カレー",380],["メンチ",380],["米だけ500g",280]].map(([n,p])=>({n,p})),
   opts:[{n:"普通",d:0},{n:"ご飯少なめ",d:-10}]},
  {id:"hima",name:"ひまわり亭",items:[["唐揚げ",600],["メンチ",650],["カキフライ",650],["スパイシー唐揚げ",480],["チキンカツ",600],["ハンバーグ",600],["生姜焼き",600],["肉野菜",700],["親子丼",600],["ビビンバ",600],["のり弁当",500],["よくばり",600],["カレー",500],["チキン竜田",650]].map(([n,p])=>({n,p})),
-  opts:[{n:"普通",d:0},{n:"ご飯少なめ",d:-30},{n:"大盛",d:50}]}]};
+  opts:[{n:"大盛",d:50},{n:"普通",d:0},{n:"ご飯少なめ",d:-30}]}]};
 const ROSTER=[];
 const POS=["投手","捕手","内野手","外野手","マネージャー","学生コーチ"];
 const ILL={"bento": "<svg class=\"illo-bento\" viewBox=\"0 0 220 180\" aria-hidden=\"true\"><ellipse cx=\"112\" cy=\"168\" rx=\"92\" ry=\"9\" fill=\"rgba(0,0,0,.28)\"/><rect x=\"14\" y=\"40\" width=\"192\" height=\"118\" rx=\"20\" fill=\"#1d4ed8\" stroke=\"#0c0d11\" stroke-width=\"5\"/><rect x=\"26\" y=\"52\" width=\"168\" height=\"94\" rx=\"12\" fill=\"#fff6d8\" stroke=\"#0c0d11\" stroke-width=\"4\"/><path d=\"M112 52v94\" stroke=\"#0c0d11\" stroke-width=\"4\"/><circle cx=\"69\" cy=\"99\" r=\"36\" fill=\"#fff\" stroke=\"#0c0d11\" stroke-width=\"4\"/><path d=\"M48 72c11 13 11 41 0 54M90 72c-11 13-11 41 0 54\" fill=\"none\" stroke=\"#e5383b\" stroke-width=\"3\"/><path d=\"M46 80l7-2M49 90l7-1M50 100h7M49 110l7 1M46 119l7 2M92 80l-7-2M89 90l-7-1M88 100h-7M89 110l-7 1M92 119l-7 2\" stroke=\"#e5383b\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><g stroke=\"#0c0d11\" stroke-width=\"3.5\"><circle cx=\"134\" cy=\"78\" r=\"14\" fill=\"#d9822b\"/><circle cx=\"158\" cy=\"74\" r=\"13\" fill=\"#c96f1f\"/><circle cx=\"148\" cy=\"94\" r=\"14\" fill=\"#e08f35\"/><rect x=\"124\" y=\"108\" width=\"34\" height=\"24\" rx=\"6\" fill=\"#ffd84a\"/><circle cx=\"176\" cy=\"122\" r=\"9\" fill=\"#e5383b\"/><circle cx=\"178\" cy=\"98\" r=\"8\" fill=\"#3aa655\"/><circle cx=\"184\" cy=\"88\" r=\"6\" fill=\"#3aa655\"/></g><path d=\"M131 116h20M131 123h20\" stroke=\"#e0a800\" stroke-width=\"2.5\"/><g fill=\"#ffd84a\" stroke=\"#0c0d11\" stroke-width=\"3\" stroke-linejoin=\"round\"><path d=\"M28 18l4 9 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z\"/><path d=\"M196 8l3 6 6 1-5 4 2 6-6-3-5 3 1-6-4-4 6-1z\"/></g></svg>", "bat": "<svg class=\"illo-bat\" viewBox=\"0 0 160 120\" aria-hidden=\"true\"><g transform=\"rotate(-28 80 60)\"><rect x=\"8\" y=\"52\" width=\"10\" height=\"18\" rx=\"4\" fill=\"#0c0d11\"/><path d=\"M16 56L40 57.5L106 50Q132 49 132 61Q132 73 106 72L40 64.5L16 66Z\" fill=\"#e3a868\" stroke=\"#0c0d11\" stroke-width=\"4\" stroke-linejoin=\"round\"/><path d=\"M18 57.5h22v7H18z\" fill=\"#0c0d11\"/><path d=\"M60 58l50-4\" stroke=\"#fff\" stroke-opacity=\".55\" stroke-width=\"3\" stroke-linecap=\"round\"/></g><g transform=\"translate(112 66)\"><circle r=\"22\" fill=\"#fff\" stroke=\"#0c0d11\" stroke-width=\"4\"/><path d=\"M-12-17c7 8 7 26 0 34M12-17c-7 8-7 26 0 34\" fill=\"none\" stroke=\"#e5383b\" stroke-width=\"2.5\"/></g></svg>"};
@@ -403,6 +405,8 @@ const dispName=o=>{const m=o.mid&&mem(o.mid);return m?m.name:o.name};
 const totals=list=>{const m=new Map();for(const o of list){const k=pkey(o);const p=m.get(k)||{id:o.mid||"",name:o.name,count:0,sum:0};p.count+=Number(o.qty)||1;p.sum+=amt(o);m.set(k,p)}
  return{count:list.reduce((a,o)=>a+(Number(o.qty)||1),0),total:list.reduce((a,o)=>a+amt(o),0),people:[...m.values()]}};
 function syncDay(list,extra){S.setDay(st.date,{...totals(list),...(extra||{})})}
+/* ひまわり亭は野球部全員大盛：大盛を一番上（＝最初から選ばれる量）にする */
+function normMenus(m){m=clone(m);for(const s of m.shops){if(s.id!=="hima"||!Array.isArray(s.opts))continue;const i=s.opts.findIndex(o=>o.n==="大盛");if(i>0)s.opts.unshift(...s.opts.splice(i,1))}return m}
 function resetForm(){const sh=curShop();st.form={pos:st.form?st.form.pos:null,mid:null,name:"",item:null,opt:sh?sh.opts[0].n:null,qty:1,note:""};st.editId=null;st.err=""}
 
 /* ---------- 画面 ---------- */
@@ -473,11 +477,11 @@ function orderView(){
   if(f.pos==="その他")body=`<h2 class="q">だれの注文？</h2><label for="name">名前</label><input id="name" value="${esc(f.name)}" placeholder="例：監督、OB など" enterkeyhint="next"><div class="submit"><button class="primary wide" data-act="othernext">次へ</button></div>`;
   else{const inPos=act.filter(m=>m.pos===f.pos).sort((a,b)=>(b.grade||0)-(a.grade||0));
    body=`<h2 class="q">だれの注文？<span>${esc(f.pos)}・✓は注文済み</span></h2><div class="names">${inPos.map(m=>`<button class="${f.mid===m.id?"on":""} ${ordered.has(m.id)?"done":""}" data-act="pickm" data-id="${esc(m.id)}"><span>${esc(m.name)}</span><small>${ordered.has(m.id)?"✓ 注文済み":(m.grade?esc(m.grade)+"年":"")}</small></button>`).join("")||`<p class="note">この区分の人はいません。「名簿」タブで追加できます。</p>`}</div>`}
- }else if(st.step==="item")body=`<h2 class="q">お弁当は？<span>${esc(sh.name)}</span></h2><div class="items">${sh.items.map(i=>`<button class="${i.n===f.item?"on":""}" data-act="item" data-n="${esc(i.n)}"><span>${esc(i.n)}</span><b>${yen(i.p)}</b></button>`).join("")}</div>`;
+ }else if(st.step==="item")body=`<h2 class="q">お弁当は？<span>${esc(sh.name)}</span></h2><div class="items">${sh.items.map(i=>`<button class="${i.n===f.item?"on":""}" data-act="item" data-n="${esc(i.n)}"><span>${esc(i.n)}</span><b>${yen(i.p+((sh.opts[0]||{}).d||0))}</b>${(sh.opts[0]||{}).d?`<small class="odef">${esc(sh.opts[0].n)}</small>`:""}</button>`).join("")}</div>`;
  else{const unit=it.p+op.d;
-  body=`<div class="ticket"><div class="tk-who">${esc(who)}<small>さんの注文</small></div><div class="tk-item">${esc(it.n)}</div><div class="tk-shop">${esc(sh.name)}・${yen(it.p)}</div></div>
+  body=`<div class="ticket"><div class="tk-who">${esc(who)}<small>さんの注文</small></div><div class="tk-item">${esc(it.n)}</div><div class="tk-shop">${esc(sh.name)}・${yen(it.p+((sh.opts.find(o=>o.n===f.opt)||{}).d||0))}${f.opt&&f.opt!=="普通"?"（"+esc(f.opt)+"）":""}</div></div>
   <form id="f" autocomplete="off"><div class="lab">ご飯の量</div>
-  <div class="seg">${sh.opts.map(o=>`<button type="button" class="${o.n===f.opt?"on":""}" data-act="opt" data-n="${esc(o.n)}">${esc(o.n)}${o.d?`<small>${sgn(o.d)}</small>`:""}</button>`).join("")}</div>
+  <div class="seg">${sh.opts.map(o=>`<button type="button" class="${o.n===f.opt?"on":""}" data-act="opt" data-n="${esc(o.n)}">${esc(o.n)}${(()=>{const it=sh.items.find(i=>i.n===f.item);return it?`<small>${yen(it.p+(o.d||0))}</small>`:o.d?`<small>${sgn(o.d)}</small>`:""})()}</button>`).join("")}</div>
   <div class="row2"><div><div class="lab">個数</div><div class="step"><button type="button" data-act="qty" data-d="-1" aria-label="減らす">−</button><output>${f.qty}</output><button type="button" data-act="qty" data-d="1" aria-label="増やす">＋</button></div></div>
   <div><label for="note">メモ（任意）</label><input id="note" value="${esc(f.note)}" placeholder="例：ソースなし"></div></div>
   ${st.err?`<p class="err" role="alert">${esc(st.err)}</p>`:""}
@@ -558,7 +562,7 @@ function setView(){
  <div class="cols">${D.shops.map((s,si)=>`<div class="card"><h2>${esc(s.name)}</h2>
   <div class="lab" style="margin-top:0">お弁当と値段</div>${s.items.map((o,i)=>row(si,"items",i,o,"p")).join("")}
   <button data-act="madd" data-m="${si},items">＋ お弁当を追加</button>
-  <div class="lab">ご飯の量（値段の増減）</div>${s.opts.map((o,i)=>row(si,"opts",i,o,"d")).join("")}
+  <div class="lab">ご飯の量（値段の増減）<small>一番上が最初から選ばれる量</small></div>${s.opts.map((o,i)=>row(si,"opts",i,o,"d")).join("")}
   <button data-act="madd" data-m="${si},opts">＋ 量の種類を追加</button></div>`).join("")}</div>
  <p class="note">値段を変えても、すでに入力済みの注文の金額は変わりません。</p>
  </section>`;
@@ -704,7 +708,7 @@ function selectTxt(){const r=document.createRange();r.selectNodeContents($("#txt
 
 /* ---------- 起動 ---------- */
 function subscribeAll(){
- S.watchMenus(m=>{st.menus=m&&m.shops&&m.shops.length?m:DEFAULT;render()});
+ S.watchMenus(m=>{st.menus=m&&m.shops&&m.shops.length?normMenus(m):DEFAULT;render()});
  S.watchRoster(m=>{st.roster=Array.isArray(m)?m:ROSTER;render()});
  S.watchDays((list,cache)=>{st.days=list;if(!cache){clearTimeout(timer);st.stale=false}render()});
  watchOrders();render();
